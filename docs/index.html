@@ -161,7 +161,7 @@ footer{font-size:13px;color:var(--mute)}
 </div>
 <p class="note" id="mnote"></p>
 <div class="mc">
-<div class="lab">Canton-by-canton simulation, 4,000 runs</div>
+<div class="lab">Canton-by-canton simulation, 10,000 runs</div>
 <div class="mcbig"><div><b id="mcpass"></b><span>chance it passes</span></div><div><b id="mcvolk"></b><span>chance of a popular majority</span></div><div><b id="mcstand"></b><span id="mcstl">cantonal majority</span></div></div>
 <div id="cgrid" aria-label="Predicted yes share per canton"></div>
 <p class="note" id="mcnote"></p>
@@ -382,7 +382,7 @@ function rnd(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(see
 function mc(m,inf,x,f,shift=0,scale=1){
   let nat=m.nat_intercept;m.nat_features.forEach((k,i)=>nat+=m.nat_coef[i]*x[k]);
   const mu=CN.map((c,j)=>{let g=m.intercept[j];m.features.forEach((k,i)=>g+=m.coef[j][i]*(x[k]||0));return nat+g+shift});
-  const r=rnd(7),N=4000,A=C.perp_root,B=C.nat_load,SN=C.nat_sd,sv=CN.map(c=>HALF.has(c)?.5:1),w=C.weights,dbl=f!==2,si=Math.sqrt(inf);
+  const r=rnd(7),N=10000,A=C.perp_root,B=C.nat_load,SN=C.nat_sd,sv=CN.map(c=>HALF.has(c)?.5:1),w=C.weights,dbl=f!==2,si=Math.sqrt(inf);
   let pass=0,volk=0,stand=0,st=0;const win=new Array(26).fill(0),z=new Array(26),y=new Array(26);
   for(let n=0;n<N;n++){
     const g=()=>{const u=1-r(),v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(6.283185307*v)};
