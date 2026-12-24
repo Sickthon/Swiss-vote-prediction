@@ -18,6 +18,7 @@ FIRST_YEAR = 1971       # women could vote from this year on; earlier votes are 
 FIRST_POLL_YEAR = 2008
 POLLSTERS = ['srg', 'leewas']
 COV_YEARS = 25          # cantonal errors are estimated on this many recent years
+EARLY_INFLATION = 1.1   # the forecast before party decisions is slightly less precise
 N_SIM = 10_000
 
 PARTIES = ['svp', 'sps', 'fdp', 'mitte', 'glp', 'gps']
@@ -33,6 +34,9 @@ TYPE = ['mandatory', 'optional', 'initiative', 'counter']
 MAIN = TYPE + ['camp', 'council', 'nr_yes', 'camp_x_optional', 'camp_x_initiative', 'camp_x_counter']
 EARLY = TYPE + ['council', 'nr_yes', 'sr_yes']  # before the parties have decided
 CANTONAL = EARLY + ['camp'] + PARTIES + ASSOCIATIONS + MAIN[-3:]
+POLL_FEATURES = {'both': ['national', 'srg', 'leewas', 'initiative'],
+                 'srg': ['national', 'srg', 'srg_trend', 'initiative'],
+                 'leewas': ['national', 'leewas', 'leewas_trend', 'initiative']}
 
 
 # ---------------------------------------------------------------- data
@@ -84,14 +88,15 @@ def load():
     return d
 
 
-# ---------------------------------------------------------------- 1. national model
+# ---------------------------------------------------------------- fitting
 
 def fit_ridge(train, features, target='yes', alpha=1.0):
-    return Ridge(alpha=alpha).fit(train[features].to_numpy(), train[target])
+    r = Ridge(alpha=alpha).fit(train[features].to_numpy(), train[target])
+    return dict(features=features, coef=r.coef_, intercept=r.intercept_)
 
 
-def national(train, votes, features=MAIN):
-    return fit_ridge(train, features).predict(votes[features].to_numpy())
+def apply(regression, votes):
+    return votes[regression['features']].to_numpy(float) @ regression['coef'] + regression['intercept']
 
 
 def national_past(train, first_year):
@@ -100,41 +105,33 @@ def national_past(train, first_year):
     for year in range(first_year, train.year.max() + 1):
         now = train.year == year
         if now.any():
-            out[now] = national(train[train.year < year], train[now])
+            out[now] = apply(fit_ridge(train[train.year < year], MAIN), train[now])
     return out
 
 
-# ---------------------------------------------------------------- 2. poll model
-
-def poll_features(vote):
-    """Both pollsters if both have polled the vote, otherwise the one that has, with its trend."""
-    polled = [p for p in POLLSTERS if pd.notna(vote[p])]
-    if len(polled) == 1:
-        polled.append(f'{polled[0]}_trend')
-    return ['national'] + polled + ['initiative'] if polled else None
-
-
 def fit_polls(train, features):
-    """Returns the regression and the standard deviation of its forecast error."""
+    """Linear regression on national forecast and polls, and the size of its forecast error."""
     t = train.dropna(subset=features)
     errors = []
     for day in t.date.unique():                          # leave one ballot day out
         rest, held_out = t[t.date != day], t[t.date == day]
         errors.extend(held_out.yes - LinearRegression().fit(rest[features], rest.yes).predict(held_out[features]))
-    return LinearRegression().fit(t[features], t.yes), np.sqrt(np.mean(np.square(errors)))
+    r = LinearRegression().fit(t[features], t.yes)
+    return dict(features=features, coef=r.coef_, intercept=r.intercept_, sd=np.sqrt(np.mean(np.square(errors))))
 
 
-# ---------------------------------------------------------------- 3. canton model
-
-def canton_gaps(train, votes, features=CANTONAL):
-    """Predicted canton yes share minus national yes share, one ridge regression per canton."""
+def fit_cantons(train, features=CANTONAL):
+    """One ridge regression per canton for its yes share minus the national yes share."""
     train = train[train[CANTON_WEIGHT].notna().all(axis=1)]
-    gaps = []
+    out = []
     for column in CANTON_YES:
         t = train[train[column].notna()]
-        t = t.assign(gap=t[column] - t.yes)
-        gaps.append(fit_ridge(t, features, 'gap', alpha=5.0).predict(votes[features].to_numpy()))
-    return np.column_stack(gaps)
+        out.append(fit_ridge(t.assign(gap=t[column] - t.yes), features, 'gap', alpha=5.0))
+    return out
+
+
+def canton_gaps(regressions, votes):
+    return np.column_stack([apply(r, votes) for r in regressions])
 
 
 def canton_covariance(train):
@@ -145,10 +142,33 @@ def canton_covariance(train):
     for year in range(start, train.year.max() + 1):
         now = train[(train.year == year) & train[CANTON_WEIGHT].notna().all(axis=1)]
         if len(now):
-            predicted = base[now.index].to_numpy()[:, None] + canton_gaps(train[train.year < year], now)
-            errors.append(now[CANTON_YES].to_numpy() - predicted)
+            gaps = canton_gaps(fit_cantons(train[train.year < year]), now)
+            errors.append(now[CANTON_YES].to_numpy() - base[now.index].to_numpy()[:, None] - gaps)
     errors = np.vstack(errors)
     return np.cov(errors[~np.isnan(errors).any(axis=1)].T)
+
+
+def fit(train):
+    """Fit all three steps. The result is everything needed to forecast a vote."""
+    train = train[(train.year >= FIRST_YEAR) & train.yes.notna() & train.camp.notna()]
+    past = train.assign(national=national_past(train, FIRST_POLL_YEAR))
+    return dict(national=fit_ridge(train, MAIN), national_early=fit_ridge(train, EARLY),
+                polls={name: fit_polls(past, features) for name, features in POLL_FEATURES.items()},
+                cantons=fit_cantons(train), cantons_early=fit_cantons(train, EARLY),
+                covariance=canton_covariance(train))
+
+
+# ---------------------------------------------------------------- forecasting
+
+def draw_noise(seed=7):
+    """N_SIM x 26 standard normal draws. A small generator (mulberry32) that JavaScript can
+    repeat number for number, so that the website shows the same results as this code."""
+    n = 2 * N_SIM * 26
+    a = (seed + np.arange(1, n + 1, dtype=np.uint64) * 0x6D2B79F5).astype(np.uint32)
+    t = (a ^ (a >> 15)) * (a | 1)
+    t = (t + (t ^ (t >> 7)) * (t | 61)) ^ t
+    u = (t ^ (t >> 14)) / 2 ** 32                        # uniform on [0, 1)
+    return (np.sqrt(-2 * np.log(1 - u[::2])) * np.cos(2 * np.pi * u[1::2])).reshape(N_SIM, 26)
 
 
 def with_national_sd(cov, weight, sd):
@@ -158,10 +178,9 @@ def with_national_sd(cov, weight, sd):
     return cov + (sd ** 2 - var) * np.outer(loading, loading)
 
 
-def simulate(mean, cov, weight, double_majority, rng):
+def simulate(mean, cov, weight, double_majority, noise):
     """Draw canton results and count how often the vote passes."""
-    noise = rng.standard_normal((N_SIM, 26)) @ np.linalg.cholesky(cov + 1e-6 * np.eye(26)).T
-    cantons = np.clip(mean + noise, 0.5, 99.5)
+    cantons = np.clip(mean + noise @ np.linalg.cholesky(cov + 1e-6 * np.eye(26)).T, 0.5, 99.5)
     people = cantons @ weight
     passed = people > 50
     if double_majority:
@@ -169,31 +188,36 @@ def simulate(mean, cov, weight, double_majority, rng):
     return dict(p_pass=passed.mean(), low=np.percentile(people, 10), high=np.percentile(people, 90))
 
 
-# ---------------------------------------------------------------- all three steps together
-
-def forecast(train, votes, seed=0):
-    """Forecast `votes` using only `train`. Uses polls and party positions where available."""
-    train = train[(train.year >= FIRST_YEAR) & train.yes.notna() & train.camp.notna()]
-    past = train.assign(national=national_past(train, FIRST_POLL_YEAR))
-    cov = canton_covariance(train)
-    rng = np.random.default_rng(seed)
+def predict(model, votes):
+    """Forecast `votes` with a fitted model. Uses polls and party positions where available."""
+    noise = draw_noise()
     rows = []
     for i in votes.index:
         v = votes.loc[[i]].copy()
-        early = v.camp.isna().all()                      # parties have not decided yet
-        v['national'] = national(train, v, EARLY if early else MAIN)
-        yes = v.national[i]
-        polled = poll_features(v.loc[i])
-        if polled:
-            poll_model, poll_sd = fit_polls(past, polled)
-            yes = poll_model.predict(v[polled])[0]
+        early = '_early' if v.camp.isna().all() else ''  # parties have not decided yet
 
+        # 1. National forecast
+        v['national'] = apply(model['national' + early], v)
+        yes = v.national[i]
+
+        # 2. Polls: both pollsters if both have polled the vote, otherwise the one that has
+        polled = [p for p in POLLSTERS if pd.notna(v[p][i])]
+        polls = model['polls']['both' if len(polled) == 2 else polled[0]] if polled else None
+        if polls:
+            yes = apply(polls, v)[0]
+
+        # 3. Cantons, shifted so that their weighted mean is `yes`
         weight = v[CANTON_WEIGHT].to_numpy(float)[0]
-        gaps = canton_gaps(train, v, EARLY if early else CANTONAL)[0]
-        cantons = yes + gaps - gaps @ weight             # so that the weighted mean is `yes`
-        c = cov * 1.1 if early else cov                  # the early model is slightly less precise
-        if polled:
-            c = with_national_sd(c, weight, poll_sd)
+        gaps = canton_gaps(model['cantons' + early], v)[0]
+        cantons = yes + gaps - gaps @ weight
+        cov = model['covariance'] * (EARLY_INFLATION if early else 1)
+        if polls:
+            cov = with_national_sd(cov, weight, polls['sd'])
         rows.append(dict(anr=v.anr[i], date=v.date[i], title=v.title[i], national=v.national[i], yes=yes,
-                         **simulate(cantons, c, weight, v.double_majority[i], rng)))
+                         **simulate(cantons, cov, weight, v.double_majority[i], noise)))
     return pd.DataFrame(rows, index=votes.index)
+
+
+def forecast(train, votes):
+    """Fit the model on `train` and forecast `votes`."""
+    return predict(fit(train), votes)
