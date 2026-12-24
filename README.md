@@ -51,7 +51,7 @@ The party recommendations (*Parolen*) enter through the *yes camp*: of all parti
 
 *Council* is the Federal Council's recommendation (+1 for yes, −1 for no, 0 for none), and *parliament* is the yes share in the National Council. Until the parties have decided, a simpler version replaces the yes camp with the yes share in the Council of States.
 
-*Why do party recommendations matter?* Many voters follow their party, and the recommendations also show how broad the support for a proposal is. Voters follow only partly, though, so the weights are well below 1. Take an initiative backed only by the SP and the Greens, which gives a yes camp of 30%. If the GLP joins them, the yes camp grows to 37%, and the forecast rises by $0.367 \cdot 7.9 = 2.9$ points before polls. Once both polls are in, only $0.26 \cdot 2.9 = 0.8$ points of that remain, because the polls already reflect most of it.
+*Why do party recommendations matter?* Many voters follow their party, and the recommendations also show how broad the support for a proposal is. Voters follow only partly, though, so the weights are well below 1. Take an initiative backed only by the SP and the Greens, which gives a yes camp of 29.5%. If the GLP joins them, the yes camp grows by 7.9 points to 37.5%, and the forecast rises by $0.367 \cdot 7.9 = 2.9$ points before polls. Once both polls are in, only $0.26 \cdot 2.9 = 0.8$ points of that remain, because the polls already reflect most of it.
 
 The formula describes a pattern in past votes, not proof that a recommendation changes votes. Parliament also carries much of the same information: from 2010 to 2026, the version without party recommendations was just as accurate (average error 8.5 points, against 8.6 with them).
 
