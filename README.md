@@ -2,6 +2,8 @@
 
 This model forecasts Swiss federal votes: the national yes share, a range around it, and the chance of passing. It uses only what is known before voting day, namely the type of vote, the recommendations of parties and authorities, and the polls by gfs.bern (for SRG) and LeeWas (for 20 Minuten and Tamedia).
 
+**[Try it in the browser](https://sickthon.github.io/Swiss-vote-prediction/)**: pick a vote or enter your own numbers.
+
 ## How well it works
 
 We forecast each ballot day from 2020 to 2026 using only earlier votes. For the 66 votes that had polls, the results are:
@@ -66,6 +68,7 @@ The main input is the *yes camp*: of all parties recommending yes or no, weighte
 | `model.py` | The model. Start with `forecast()` at the bottom, which runs the three steps in order. |
 | `predict.py` | Forecasts for the scheduled votes |
 | `evaluate.py` | The test on 2020 to 2026. Writes every forecast to `evaluation.csv`. |
+| `docs/index.html` | The [web page](https://sickthon.github.io/Swiss-vote-prediction/), with the fitted model built in |
 | `data/votes.csv` | All votes since 1970, with the column names of the [Swissvotes codebook](https://swissvotes.ch/page/dataset) |
 | `data/polls.csv` | SRG polls since 2008 and LeeWas polls since 2017, each with its source |
 | `data/update.py` | Rebuilds `votes.csv` from the official sources |
