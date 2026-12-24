@@ -32,13 +32,22 @@ To forecast a new vote, first run `python data/update.py` to download the curren
 
 The model first forecasts the national result from politics alone, then corrects it with polls, and finally spreads it over the cantons. All shares are in percent.
 
-**1. National forecast.** A ridge regression on the votes since 1971 predicts the yes share in the whole country, before any polls:
+**1. National forecast.** A ridge regression predicts the yes share in the whole country, before any polls. Fitted on the 486 votes since 1971, it is:
 
 ```math
-\hat y_{\text{nat}} = \beta_0 + \beta_{\text{type}} + (\beta_c + \gamma_{\text{type}}) \cdot c + \beta_1 \cdot \text{council} + \beta_2 \cdot \text{parliament}
+\hat y_{\text{nat}} = a + b \cdot c + 3.6 \cdot \text{council} + 0.034 \cdot \text{parliament}
 ```
 
-The main input is the *yes camp* $c$: of all parties recommending yes or no, weighted by voter share, the part recommending yes. Its effect depends on the *type* of vote (mandatory referendum, optional referendum, popular initiative or counter-proposal). *Council* is the Federal Council's recommendation (+1 or −1), and *parliament* is the yes share in the National Council. Until the parties have decided, a simpler version replaces $c$ with the yes share in the Council of States.
+The main input is the *yes camp* $c$: of all parties recommending yes or no, weighted by voter share, the part recommending yes. The constant $a$ and the weight $b$ depend on the type of vote:
+
+| Type of vote | $a$ | $b$ |
+|---|---|---|
+| Mandatory referendum | 18.0 | 0.486 |
+| Optional referendum | 30.8 | 0.253 |
+| Popular initiative | 27.6 | 0.367 |
+| Counter-proposal or tie-break question | 20.9 | 0.455 |
+
+*Council* is the Federal Council's recommendation (+1 for yes, −1 for no, 0 for none), and *parliament* is the yes share in the National Council. Until the parties have decided, a simpler version replaces $c$ with the yes share in the Council of States.
 
 **2. Polls.** A linear regression combines $\hat y_{\text{nat}}$ with the latest poll of each pollster into the final forecast $\hat y$. Fitted on the 82 votes since 2017 that both have polled, it is:
 
