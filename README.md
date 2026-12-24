@@ -35,10 +35,10 @@ The model first forecasts the national result from politics alone, then corrects
 **1. National forecast.** A ridge regression predicts the yes share in the whole country, before any polls. Fitted on the 486 votes since 1971, it is:
 
 ```math
-\hat y_{\text{nat}} = \beta_{0,t} + \beta_{1,t} \cdot c + 3.6 \cdot \text{council} + 0.034 \cdot \text{parliament}
+\hat y_{\text{nat}} = \beta_{0,t} + \beta_{1,t} \cdot yes_camp + 3.6 \cdot \text{council} + 0.034 \cdot \text{parliament}
 ```
 
-The main input is the *yes camp* $c$: of all parties recommending yes or no, weighted by voter share, the part recommending yes. The constant $\beta_{0,t}$ and the weight $\beta_{1,t}$ depend on the type of vote $t$:
+The main input is the *$yes_camp$*: of all parties recommending yes or no, weighted by voter share, the part recommending yes. The constant $\beta_{0,t}$ and the weight $\beta_{1,t}$ depend on the type of vote $t$:
 
 | Type of vote $t$ | $\beta_{0,t}$ | $\beta_{1,t}$ |
 |---|---|---|
