@@ -36,13 +36,17 @@ It has three steps, all in `model.py`. All shares are in percent.
 
 **1. National model.** A ridge regression on votes since 1971. Its main input is the *yes camp* $c$: the voter share of the parties recommending yes, out of all parties recommending yes or no.
 
-$$\hat y_{\text{nat}} = \beta_0 + \beta_{\text{type}} + (\beta_c + \gamma_{\text{type}})\,c + \beta_1\,\text{council} + \beta_2\,\text{parliament}$$
+```math
+\hat y_{\text{nat}} = \beta_0 + \beta_{\text{type}} + (\beta_c + \gamma_{\text{type}}) \cdot c + \beta_1 \cdot \text{council} + \beta_2 \cdot \text{parliament}
+```
 
 *Type* is mandatory referendum, optional referendum, popular initiative or counter-proposal. *Council* is the Federal Council's recommendation (+1 or −1), and *parliament* is the yes share in the National Council. In the code, $c$ is centred at 50 in the $\gamma$ terms. Before the parties have decided, an early version without $c$ is used, with the Council of States' yes share added.
 
 **2. Polls.** A linear regression combines step 1 with the latest poll of each pollster. Fitted on the 82 votes since 2017 that both have polled, it is:
 
-$$\hat y = -11.8 + 0.26\,\hat y_{\text{nat}} + 0.54\,\text{SRG} + 0.39\,\text{LeeWas} - 0.2\,\text{initiative}$$
+```math
+\hat y = -11.8 + 0.26 \cdot \hat y_{\text{nat}} + 0.54 \cdot \text{SRG} + 0.39 \cdot \text{LeeWas} - 0.2 \cdot \text{initiative}
+```
 
 *SRG* and *LeeWas* are the yes shares among decided voters, and *initiative* is 1 for a popular initiative and 0 otherwise. The regression mostly corrects one pattern: results usually come in below the last poll. If only one pollster has polled a vote, a regression for that pollster is used, which also looks at the change since its first poll. The typical error $\sigma$ of each regression is measured by leaving out one ballot day at a time.
 
