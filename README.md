@@ -40,6 +40,8 @@ It has three steps, all in `model.py`. All shares are in percent.
 \hat y_{\text{nat}} = \beta_0 + \beta_{\text{type}} + (\beta_c + \gamma_{\text{type}}) \cdot c + \beta_1 \cdot \text{council} + \beta_2 \cdot \text{parliament}
 ```
 
+Here $\hat y_{\text{nat}}$ is the predicted yes share in the whole country, before any polls are used. The hat means "predicted", and "nat" stands for national, as opposed to the forecasts for single cantons in step 3.
+
 *Type* is mandatory referendum, optional referendum, popular initiative or counter-proposal. *Council* is the Federal Council's recommendation (+1 or −1), and *parliament* is the yes share in the National Council. In the code, $c$ is centred at 50 in the $\gamma$ terms. Before the parties have decided, an early version without $c$ is used, with the Council of States' yes share added.
 
 **2. Polls.** A linear regression combines step 1 with the latest poll of each pollster. Fitted on the 82 votes since 2017 that both have polled, it is:
@@ -48,7 +50,7 @@ It has three steps, all in `model.py`. All shares are in percent.
 \hat y = -11.8 + 0.26 \cdot \hat y_{\text{nat}} + 0.54 \cdot \text{SRG} + 0.39 \cdot \text{LeeWas} - 0.2 \cdot \text{initiative}
 ```
 
-*SRG* and *LeeWas* are the yes shares among decided voters, and *initiative* is 1 for a popular initiative and 0 otherwise. The regression mostly corrects one pattern: results usually come in below the last poll. If only one pollster has polled a vote, a regression for that pollster is used, which also looks at the change since its first poll. The typical error $\sigma$ of each regression is measured by leaving out one ballot day at a time.
+The result $\hat y$ is the final forecast of the national yes share. It uses $\hat y_{\text{nat}}$ from step 1 as one input next to the polls. Without polls, $\hat y = \hat y_{\text{nat}}$. *SRG* and *LeeWas* are the yes shares among decided voters, and *initiative* is 1 for a popular initiative and 0 otherwise. The regression mostly corrects one pattern: results usually come in below the last poll. If only one pollster has polled a vote, a regression for that pollster is used, which also looks at the change since its first poll. The typical error $\sigma$ of each regression is measured by leaving out one ballot day at a time.
 
 **3. Cantons.** Many votes need a majority of the people and of the cantons. For each canton, a ridge regression predicts its gap to the national result. These gaps are added to the forecast $\hat y$. The model then draws 10,000 results with random errors that are correlated between cantons, as they were in the past 25 years. If there is a poll, the national part of the error has standard deviation $\sigma$. The chance of passing is the share of draws in which the vote passes.
 
