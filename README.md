@@ -9,12 +9,14 @@ Tested on the 66 votes from 2020 to 2026 that had polls. Each ballot day is fore
 | | Average error (points) | Right side of 50% |
 |---|---|---|
 | Without polls | 7.6 | 48 of 66 |
-| Latest polls, averaged | 4.8 | 62 of 66 |
-| **Model with polls** | **4.1** | **57 of 66** |
+| Plain average of the latest SRG and LeeWas polls | 4.8 | 62 of 66 |
+| **Model with SRG polls only** | **4.1** | **59 of 66** |
 
-The model is closer to the final yes share than the polls are, but the polls alone picked the winner more often. The model also gives a chance of passing, which includes the majority of the cantons where one is needed. It called pass or fail correctly in 58 of 66 votes.
+**These are not the results of the model used for forecasts.** The table evaluates a version that uses only the SRG polls by gfs.bern. `predict.py` uses the SRG and LeeWas polls together when both exist. On the same votes, that model has an average error of 4.1 points and is on the right side of 50% in 57 of 66.
 
-It misses most when voters go against the parties: before the 13th pension payment (2024) it said 49%, and 58% voted yes. The model was also designed with these votes already known, so expect somewhat larger errors on new ones.
+Both versions are closer to the final yes share than the plain poll average, but the average picked the winner more often.
+
+The model misses most when voters go against the parties: before the 13th pension payment (2024), the SRG-only version said 46%, and 58% voted yes. The model was also designed with these votes already known, so expect somewhat larger errors on new ones.
 
 ## Run it
 
@@ -22,11 +24,11 @@ Needs Python 3.11 or newer.
 
 ```
 pip install -r requirements.txt
-python evaluate.py    # reproduces the table above, writes evaluation.csv
+python evaluate.py    # tests both versions, writes evaluation.csv
 python predict.py     # forecasts the scheduled votes
 ```
 
-The test takes about a minute, the forecasts a few seconds.
+The test takes one to two minutes, the forecasts a few seconds.
 
 ## How the model works
 
@@ -53,7 +55,7 @@ Wherever the model learns from its own past errors, each past year is predicted 
 | File | Content |
 |---|---|
 | `model.py` | The model. Start with `forecast()` at the bottom, which runs the three steps in order. |
-| `evaluate.py` | The test on 2020 to 2026 |
+| `evaluate.py` | The test on 2020 to 2026, with SRG polls only and with both pollsters |
 | `predict.py` | Forecasts for votes without a result yet |
 | `data/votes.csv` | All votes since 1970, with recommendations and results. Column names are those of the [Swissvotes codebook](https://swissvotes.ch/page/dataset). |
 | `data/polls.csv` | One row per vote, pollster and wave: percent yes and no, and the source. SRG since 2008, LeeWas since 2017. |
